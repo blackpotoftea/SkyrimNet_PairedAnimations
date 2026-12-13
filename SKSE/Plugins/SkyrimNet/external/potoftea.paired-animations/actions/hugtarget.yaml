@@ -1,5 +1,5 @@
 name: HugTarget
-description: Hug person
+description: Hug person. Only when both are standing and free (not seated, sleeping, mounted or fighting)
 questEditorId: SN_PairedAnim_Main
 scriptName: SPA_Main
 eligibilityFunctionName: HugActor_IsEligible

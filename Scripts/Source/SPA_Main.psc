@@ -83,6 +83,53 @@ bool Function HugActor_IsEligible(Actor akActor1, Actor akActor2)
         console("Invalid target: Target is already dead")
         return false
     endif
+    if akActor1 == akActor2
+        console("Invalid target: Actor cannot hug themselves")
+        return false
+    endif
+    ; Hug and StandTalk share the HugAttackerRef/HugVictimRef aliases
+    if SPA_PairedAnim_Hug.IsPlaying() || SPA_PairedAnim_StandTalk.IsPlaying()
+        console("Invalid target: Another hug scene is already running")
+        return false
+    endif
+    if !IsFreeForPairedAnim(akActor1) || !IsFreeForPairedAnim(akActor2)
+        return false
+    endif
+    return true
+EndFunction
+
+; True when the actor is standing idle enough to be pulled into a paired animation
+; (not seated / in furniture, sleeping, mounted, fighting, bleeding out, etc.)
+bool Function IsFreeForPairedAnim(Actor akActor)
+    string actorName = akActor.GetDisplayName()
+    if akActor.IsDead()
+        console("Invalid target: " + actorName + " is dead")
+        return false
+    endif
+    if akActor.GetSitState() != 0
+        console("Invalid target: " + actorName + " is sitting or using furniture")
+        return false
+    endif
+    if akActor.GetSleepState() != 0
+        console("Invalid target: " + actorName + " is sleeping")
+        return false
+    endif
+    if akActor.IsOnMount()
+        console("Invalid target: " + actorName + " is mounted")
+        return false
+    endif
+    if akActor.IsInCombat()
+        console("Invalid target: " + actorName + " is in combat")
+        return false
+    endif
+    if akActor.IsBleedingOut() || akActor.IsInKillMove() || akActor.IsSwimming()
+        console("Invalid target: " + actorName + " is busy (bleedout/killmove/swimming)")
+        return false
+    endif
+    if akActor.GetFurnitureReference()
+        console("Invalid target: " + actorName + " is using furniture")
+        return false
+    endif
     return true
 EndFunction
 
@@ -135,6 +182,11 @@ EndFunction
 Function HugActor_Execute(Actor akActor1, Actor akActor2)
     if !akActor1 || !akActor2
         Debug.Trace("[SkyrimNetInternal] HugActor: Invalid actor(s)")
+        return
+    endif
+    ; Re-check: the actors may have sat down, started fighting, etc. while the LLM was responding
+    if !HugActor_IsEligible(akActor1, akActor2)
+        debugConsole("[SkyrimNetInternal] HugActor: actors no longer eligible, skipping")
         return
     endif
     Actor hugger = akActor1
